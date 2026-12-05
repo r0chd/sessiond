@@ -82,7 +82,16 @@ fn revoke_stale_grants(
 
 fn apply_missing_grants(
     mut commands: Commands,
-    devices: Query<(Entity, &ecs::Syspath, &ecs::Devnode, &ecs::AccessMode), With<ecs::Device>>,
+    devices: Query<
+        (
+            Entity,
+            &ecs::Syspath,
+            &ecs::Devnode,
+            &ecs::AccessMode,
+            Has<ecs::Recheck>,
+        ),
+        With<ecs::Device>,
+    >,
     sessions: Query<(&ecs::Uid, &ecs::Done, &ecs::IsLocal, &ecs::SessionState), With<ecs::Session>>,
     grants: Query<(&ecs::DeviceEntity, &ecs::Uid), With<ecs::Grant>>,
 ) {
@@ -91,11 +100,11 @@ fn apply_missing_grants(
             continue;
         }
 
-        for (device_entity, syspath, devnode, access_mode) in &devices {
+        for (device_entity, syspath, devnode, access_mode, recheck) in &devices {
             let grant_exists = grants.iter().any(|(grant_device_entity, grant_uid)| {
                 grant_device_entity.0 == device_entity && grant_uid.0 == uid.0
             });
-            if grant_exists {
+            if grant_exists && !recheck {
                 continue;
             }
 
@@ -119,6 +128,10 @@ fn apply_missing_grants(
                 config::AccessMode::Write => acl::ACL_WRITE,
                 config::AccessMode::ReadWrite => acl::ACL_READ | acl::ACL_WRITE,
             };
+            if grant_exists && acl.get(acl::Qualifier::User(uid.0)) == Some(acl_rule) {
+                continue;
+            }
+
             acl.set(acl::Qualifier::User(uid.0), acl_rule);
             if let Err(e) = acl.write_acl(&devnode.0) {
                 log::error!(
@@ -128,6 +141,17 @@ fn apply_missing_grants(
                     access = access_mode.0.as_str(),
                     error = e.to_string().as_str();
                     "failed to write device acl"
+                );
+                continue;
+            }
+
+            if grant_exists {
+                log::info!(
+                    syspath:% = syspath.0.display(),
+                    devnode:% = devnode.0.display(),
+                    uid = uid.0,
+                    access = access_mode.0.as_str();
+                    "reapplied device grant"
                 );
                 continue;
             }
@@ -146,6 +170,12 @@ fn apply_missing_grants(
                 access = access_mode.0.as_str();
                 "inserted device grant"
             );
+        }
+    }
+
+    for (device_entity, _, _, _, recheck) in &devices {
+        if recheck {
+            commands.entity(device_entity).remove::<ecs::Recheck>();
         }
     }
 }
@@ -269,6 +299,8 @@ fn reconcile_devices(
                             ecs::Devnode(devnode.to_owned()),
                             ecs::AccessMode(access),
                         ));
+                    } else {
+                        commands.entity(device_entity).insert(ecs::Recheck);
                     }
                 } else {
                     commands.spawn((

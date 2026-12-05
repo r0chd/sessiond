@@ -48,6 +48,9 @@ pub struct Device;
 #[derive(Component)]
 pub struct Grant;
 
+#[derive(Component)]
+pub struct Recheck;
+
 #[derive(Message)]
 pub struct DeviceRemoved {
     pub syspath: sync::Arc<path::Path>,

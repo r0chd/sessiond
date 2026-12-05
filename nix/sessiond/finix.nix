@@ -24,7 +24,6 @@ in
     environment.systemPackages = [ cfg.package ];
 
     services.dbus = lib.mkIf cfg.package.withConsoleKit {
-      enable = true;
       packages = [ cfg.package ];
     };
 
@@ -39,8 +38,7 @@ in
       description = "modular session management daemon";
       conditions = [
         "service/syslogd/ready"
-      ]
-      ++ lib.optionals cfg.package.withConsoleKit [ "service/dbus/ready" ];
+      ];
       command = "${lib.getExe' cfg.package "sessiond"} --config ${configFile} --log-target syslog";
       notify = "systemd";
       cgroup.system.delegate = true;

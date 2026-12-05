@@ -20,12 +20,16 @@ in
       description = "modular session management daemon";
       wantedBy = [ "default.target" ];
 
+      stopIfChanged = false;
+
       serviceConfig = {
         ExecStart = "${cfg.package}/bin/sessiond --config ${sessiondConfig}";
         Environment = if cfg.debug then "LOG_LEVEL=debug" else "LOG_LEVEL=info";
         Type = "notify";
         Delegate = true;
         DelegateSubgroup = "supervisor";
+        KillMode = "process";
+        Restart = "on-failure";
       };
     };
 

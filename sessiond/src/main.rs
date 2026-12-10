@@ -6,6 +6,8 @@ mod inhibit;
 #[path = "../../shared/logging.rs"]
 mod logging;
 mod reconcile;
+#[path = "../../shared/sd_notify.rs"]
+mod sd_notify;
 mod session;
 mod state;
 mod terminal;
@@ -23,8 +25,6 @@ use hyprwire_protocols_sessiond::server::session_core::v1::session_core_v1;
 use hyprwire_protocols_sessiond::server::session_inhibit::v1::session_inhibit_v1;
 use hyprwire_protocols_sessiond::server::session_management::v1::session_management_v1;
 use hyprwire_protocols_sessiond::server::session_management::v2::session_management_v2;
-use rustix::net;
-use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::{env, fs, path, process};
 
@@ -62,21 +62,6 @@ struct Sessiond {
     schedule: Schedule,
 }
 
-fn notify(message: &[u8]) -> rustix::io::Result<()> {
-    let Some(socket_path) = env::var_os("NOTIFY_SOCKET") else {
-        return Ok(());
-    };
-
-    let address = socket_path.as_bytes().strip_prefix(b"@").map_or_else(
-        || net::SocketAddrUnix::new(&socket_path),
-        net::SocketAddrUnix::new_abstract_name,
-    )?;
-    let socket = net::socket(net::AddressFamily::UNIX, net::SocketType::DGRAM, None)?;
-    net::connect(&socket, &address)?;
-    net::send(&socket, message, net::SendFlags::empty())?;
-    Ok(())
-}
-
 fn handle_shutdown(
     mut requests: MessageReader<ShutdownRequested>,
     mut shutdown_state: ResMut<ShutdownState>,
@@ -86,7 +71,7 @@ fn handle_shutdown(
         return;
     }
 
-    if let Err(error) = notify(b"STOPPING=1\n") {
+    if let Err(error) = sd_notify::notify(b"STOPPING=1\n") {
         log::warn!(error = error.to_string().as_str(); "failed to send shutdown notification");
     }
 
@@ -267,7 +252,7 @@ fn run(args: Args) -> anyhow::Result<()> {
         .set_process_switching(true)
         .context("Failed to enable VT process switching")?;
 
-    if let Err(e) = notify(b"READY=1\n") {
+    if let Err(e) = sd_notify::notify(b"READY=1\n") {
         log::warn!("Failed to send readiness notification: {e}");
     }
 

@@ -37,5 +37,7 @@ in
       useConsoleKit = true;
       useSystemd = false;
     };
+    # disabling `useSystemd` also disables systemd-notify
+    systemd.services.polkit.serviceConfig.Type = lib.mkForce "dbus";
   };
 }

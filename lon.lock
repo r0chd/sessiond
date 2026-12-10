@@ -7,9 +7,9 @@
       "owner": "finix-community",
       "repo": "finix",
       "branch": "main",
-      "revision": "32b3c2d84bd7773ff84b63e1a5ddc5f54524c8bf",
-      "url": "https://github.com/finix-community/finix/archive/32b3c2d84bd7773ff84b63e1a5ddc5f54524c8bf.tar.gz",
-      "hash": "sha256-bnSAeEGdd85dD2+iB/GEBm32s7BGmEfYHk7M/dxse6E="
+      "revision": "2d3d3ca35e060c4b067808168e082e0613182434",
+      "url": "https://github.com/finix-community/finix/archive/2d3d3ca35e060c4b067808168e082e0613182434.tar.gz",
+      "hash": "sha256-v5RH+g0SpTIQGRbg92sXOn0QWRARf9gWMadwexXMOYg="
     }
   }
 }

@@ -3,6 +3,7 @@ use serde::Deserialize;
 use std::{fs, path};
 
 #[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum RestartPolicy {
     #[default]
     Failure,
@@ -10,7 +11,14 @@ pub enum RestartPolicy {
     Always,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Notify {
+    Systemd,
+}
+
 #[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub struct Restart {
     pub on: RestartPolicy,
     pub delay: u64,
@@ -26,9 +34,11 @@ impl Default for Restart {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub struct Config {
     pub on_start: String,
     pub restart: Restart,
+    pub notify: Option<Notify>,
 }
 
 impl Config {

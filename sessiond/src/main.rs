@@ -3,17 +3,14 @@ mod config;
 #[cfg(feature = "consolekit")]
 mod consolekit;
 mod inhibit;
-#[path = "../../shared/logging.rs"]
-mod logging;
 mod reconcile;
-#[path = "../../shared/sd_notify.rs"]
-mod sd_notify;
 mod session;
 mod state;
 mod terminal;
 mod user;
 mod vt;
 
+use sessiond_shared::{logging, sd_notify};
 use anyhow::Context;
 use bevy_ecs::message;
 use bevy_ecs::prelude::*;

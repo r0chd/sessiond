@@ -88,6 +88,11 @@ fn format_message(record: &log::Record<'_>) -> String {
     message
 }
 
+/// Installs a syslog-backed global logger.
+///
+/// # Errors
+///
+/// Returns an error if no syslog transport is reachable or a logger is already set.
 pub fn init_syslog(
     facility: syslog::Facility,
     log_level: log::LevelFilter,

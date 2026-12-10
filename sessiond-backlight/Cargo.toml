@@ -10,6 +10,7 @@ description = "Backlight and LED brightness daemon for sessiond"
 
 
 [dependencies]
+sessiond-shared = { path = "../shared", features = ["logging"] }
 clap = { version = "4.5.51", features = ["derive"] }
 env_logger = "0.11.8"
 log = { version = "0.4.28", features = ["kv"] }

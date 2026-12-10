@@ -84,16 +84,17 @@ in
       debug = true;
       hooks = {
         systemd.settings = {
-          on_start = "${pkgs.systemd}/lib/systemd/systemd --user";
+          on-start = "${pkgs.systemd}/lib/systemd/systemd --user";
           restart = {
-            on = "Always";
+            on = "always";
             delay = 5;
           };
+          notify = "systemd";
         };
         dinit.settings = {
-          on_start = "${lib.getExe' pkgs.dinit "dinit"} --user --services-dir /etc/dinit.d/user";
+          on-start = "${lib.getExe' pkgs.dinit "dinit"} --user --services-dir /etc/dinit.d/user";
           restart = {
-            on = "Failure";
+            on = "failure";
             delay = 5;
           };
         };

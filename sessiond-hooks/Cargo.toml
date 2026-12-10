@@ -9,6 +9,7 @@ publish = false
 description = "Launch and supervise per-user session hooks with sessiond"
 
 [dependencies]
+sessiond-shared = { path = "../shared", features = ["logging", "sd-notify"] }
 anyhow = "1.0.103"
 calloop = "0.14.4"
 clap = { version = "4.5.51", features = ["derive"] }

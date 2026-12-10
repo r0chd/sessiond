@@ -1,5 +1,4 @@
-#[path = "../../shared/logging.rs"]
-mod logging;
+use sessiond_shared::logging;
 
 use calloop::generic;
 use clap::{Parser, ValueEnum};

@@ -148,9 +148,9 @@ supervise it:
     package = inputs.sessiond.packages.sessiond-hooks;
     debug = true;
     hooks.systemd.settings = {
-      on_start = "${pkgs.systemd}/lib/systemd/systemd";
+      on-start = "${pkgs.systemd}/lib/systemd/systemd";
       restart = {
-        on = "Always";
+        on = "always";
         delay = 5;
       };
     };

@@ -1,7 +1,6 @@
 mod config;
-#[path = "../../../shared/logging.rs"]
-mod logging;
 
+use sessiond_shared::logging;
 use hyprwire_protocols_sessiond::server::session_power::v1::session_power_v1;
 
 use anyhow::Context;

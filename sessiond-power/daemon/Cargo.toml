@@ -9,6 +9,7 @@ publish = false
 description = "Power management service"
 
 [dependencies]
+sessiond-shared = { path = "../../shared", features = ["logging"] }
 clap = { version = "4.6.1", features = ["derive"] }
 anyhow = "1.0.104"
 calloop = "0.14.4"

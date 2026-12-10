@@ -1,6 +1,4 @@
 mod config;
-#[path = "../../shared/logging.rs"]
-mod logging;
 
 use calloop::{generic, timer};
 use clap::{Parser, ValueEnum};
@@ -13,8 +11,10 @@ use hyprwire_protocols_sessiond::client::session_management::v2::session_managem
 use hyprwire_protocols_sessiond::client::session_management::v2::session_management_v2::{
     session_management_cgroup, session_management_session, session_manager,
 };
+use sessiond_shared::{logging, sd_notify};
 use std::collections::BTreeMap;
 use std::io::Write;
+use std::os::unix::net;
 use std::os::unix::process::CommandExt;
 use std::{env, fs, io, mem, path, process, time};
 
@@ -57,7 +57,8 @@ enum HookState {
         cgroup_object: session_management_cgroup::SessionManagementCgroup,
     },
     Running {
-        _object: session_management_session::SessionManagementSession,
+        token: Option<calloop::RegistrationToken>,
+        object: session_management_session::SessionManagementSession,
         _cgroup_object: session_management_cgroup::SessionManagementCgroup,
         child: process::Child,
     },
@@ -96,6 +97,7 @@ struct SessiondHooks {
     loop_handle: calloop::LoopHandle<'static, Self>,
     session_manager: Option<session_manager::SessionManager>,
     hooks: Vec<Hook>,
+    state_path: path::PathBuf,
 }
 
 impl SessiondHooks {
@@ -124,8 +126,12 @@ impl SessiondHooks {
         }
 
         match mem::replace(&mut hook.state, HookState::Stopped) {
-            HookState::Running { child, .. } => {
+            HookState::Running { child, token, .. } => {
                 log::info!(uid; "stopping user hook session");
+                if let Some(token) = token {
+                    self.loop_handle.remove(token);
+                    let _ = fs::remove_file(self.state_path.join(uid.to_string()));
+                }
                 hook.state = HookState::Stopping { child };
             }
             HookState::Stopping { child } => {
@@ -139,11 +145,18 @@ impl SessiondHooks {
         let Some(hook) = self.hooks.iter_mut().find(|hook| hook.uid == uid) else {
             return;
         };
-        let stopping = matches!(hook.state, HookState::Stopping { .. });
-        hook.state = HookState::Stopped;
-        if stopping {
-            self.start_hook(uid);
-            return;
+        match mem::replace(&mut hook.state, HookState::Stopped) {
+            HookState::Stopping { .. } => {
+                self.start_hook(uid);
+                return;
+            }
+            HookState::Running {
+                token: Some(token), ..
+            } => {
+                self.loop_handle.remove(token);
+                let _ = fs::remove_file(self.state_path.join(uid.to_string()));
+            }
+            _ => {}
         }
 
         if !hook.enabled
@@ -381,9 +394,84 @@ impl hyprwire::Dispatch<session_management_cgroup::SessionManagementCgroup> for 
                 cmd.env(key, value);
             }
 
+            let notify_socket_path = self.state_path.join(uid.as_raw().to_string());
+            cmd.env_remove("NOTIFY_SOCKET");
+
+            let token = self.config.notify.and_then(|notify| match notify {
+                config::Notify::Systemd => {
+                    match sd_notify::notify_socket(&notify_socket_path, uid, gid) {
+                        Ok(fd) => {
+                            cmd.env("NOTIFY_SOCKET", &notify_socket_path);
+
+                            let source = generic::Generic::new(
+                                net::UnixDatagram::from(fd),
+                                calloop::Interest {
+                                    readable: true,
+                                    writable: false,
+                                },
+                                calloop::Mode::Level,
+                            );
+                            match self.loop_handle.insert_source(source, {
+                                let uid = hook.uid;
+                                let path = notify_socket_path.clone();
+                                move |_, socket, state| {
+                                    let mut buf = [0u8; 4096];
+                                    loop {
+                                        let n = match socket.recv(&mut buf) {
+                                            Ok(n) => n,
+                                            Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
+                                                return Ok(calloop::PostAction::Continue);
+                                            }
+                                            Err(err) => return Err(err),
+                                        };
+                                        if buf[..n]
+                                            .split(|&b| b == b'\n')
+                                            .any(|line| line == b"READY=1")
+                                        {
+                                            if let Some(hook) =
+                                                state.hooks.iter_mut().find(|hook| hook.uid == uid)
+                                                && let HookState::Running { token, object, .. } =
+                                                    &mut hook.state
+                                                && token.take().is_some()
+                                            {
+                                                object.send_commit();
+                                            }
+                                            let _ = fs::remove_file(&path);
+                                            return Ok(calloop::PostAction::Remove);
+                                        }
+                                    }
+                                }
+                            }) {
+                                Ok(token) => Some(token),
+                                Err(err) => {
+                                    log::error!(
+                                        uid = hook.uid,
+                                        error:% = err.error;
+                                        "failed to register notify socket"
+                                    );
+                                    let _ = fs::remove_file(&notify_socket_path);
+                                    None
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            log::warn!(
+                                uid = hook.uid,
+                                path:% = notify_socket_path.display(),
+                                error:% = e;
+                                "failed to create notify socket, treating hook as ready on spawn"
+                            );
+                            None
+                        }
+                    }
+                }
+            });
+
             let mut child = match cmd.spawn() {
                 Ok(child) => {
-                    object.send_commit();
+                    if token.is_none() {
+                        object.send_commit();
+                    }
                     child
                 }
                 Err(e) => {
@@ -394,6 +482,10 @@ impl hyprwire::Dispatch<session_management_cgroup::SessionManagementCgroup> for 
                         error:% = e;
                         "failed to spawn hook"
                     );
+                    if let Some(token) = token {
+                        self.loop_handle.remove(token);
+                        let _ = fs::remove_file(&notify_socket_path);
+                    }
                     return;
                 }
             };
@@ -405,6 +497,10 @@ impl hyprwire::Dispatch<session_management_cgroup::SessionManagementCgroup> for 
                 log::error!(pid = child.id(); "cannot supervise hook with invalid pid");
                 let _ = child.kill();
                 let _ = child.wait();
+                if let Some(token) = token {
+                    self.loop_handle.remove(token);
+                    let _ = fs::remove_file(&notify_socket_path);
+                }
                 return;
             };
             let pidfd = match rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty())
@@ -418,6 +514,10 @@ impl hyprwire::Dispatch<session_management_cgroup::SessionManagementCgroup> for 
                     );
                     let _ = child.kill();
                     let _ = child.wait();
+                    if let Some(token) = token {
+                        self.loop_handle.remove(token);
+                        let _ = fs::remove_file(&notify_socket_path);
+                    }
                     return;
                 }
             };
@@ -456,11 +556,16 @@ impl hyprwire::Dispatch<session_management_cgroup::SessionManagementCgroup> for 
                 );
                 let _ = child.kill();
                 let _ = child.wait();
+                if let Some(token) = token {
+                    self.loop_handle.remove(token);
+                    let _ = fs::remove_file(&notify_socket_path);
+                }
                 return;
             }
 
             hook.state = HookState::Running {
-                _object: object.clone(),
+                token,
+                object: object.clone(),
                 _cgroup_object: cgroup_object.clone(),
                 child,
             }
@@ -517,11 +622,15 @@ fn run(cli: Cli) -> anyhow::Result<()> {
     let mut socket = client::Client::connect("/run/sessiond/sessiond.sock")?;
     let eq = socket.new_event_queue();
 
+    let state_path = path::Path::new("/run/sessiond/hooks").join(process::id().to_string());
+    fs::create_dir_all(&state_path)?;
+
     let mut sessiond_hooks = SessiondHooks {
         hooks: Vec::new(),
         loop_handle: event_loop.handle(),
         session_manager: None,
         config,
+        state_path,
     };
 
     socket.add_implementation::<session_management_v2::SessionManagementV2>();

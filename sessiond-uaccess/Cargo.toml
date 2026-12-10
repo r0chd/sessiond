@@ -9,6 +9,7 @@ publish = false
 description = "Dynamic device access manager"
 
 [dependencies]
+sessiond-shared = { path = "../shared", features = ["logging"] }
 anyhow = "1.0.103"
 calloop = { version = "0.14.4", features = ["signals"] }
 env_logger = { version = "0.11.11", features = ["kv"] }

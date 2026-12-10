@@ -1595,6 +1595,7 @@ dependencies = [
  "log",
  "rustix",
  "serde",
+ "sessiond-shared",
  "sessiond-state",
  "syslog",
  "toml",
@@ -1613,6 +1614,7 @@ dependencies = [
  "hyprwire",
  "hyprwire-protocols-sessiond",
  "log",
+ "sessiond-shared",
  "syslog",
 ]
 
@@ -1637,6 +1639,7 @@ dependencies = [
  "log",
  "rustix",
  "serde",
+ "sessiond-shared",
  "syslog",
  "toml",
  "uzers",
@@ -1662,6 +1665,7 @@ dependencies = [
  "hyprwire-protocols-sessiond",
  "log",
  "serde",
+ "sessiond-shared",
  "syslog",
  "toml",
 ]
@@ -1689,6 +1693,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "sessiond-power-client",
+]
+
+[[package]]
+name = "sessiond-shared"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "rustix",
+ "syslog",
 ]
 
 [[package]]
@@ -1723,6 +1736,7 @@ dependencies = [
  "log",
  "mlua",
  "posix-acl",
+ "sessiond-shared",
  "syslog",
  "udev",
 ]

@@ -1,9 +1,8 @@
 mod config;
 mod ecs;
-#[path = "../../shared/logging.rs"]
-mod logging;
 mod session;
 
+use sessiond_shared::logging;
 use anyhow::Context;
 use bevy_ecs::message;
 use bevy_ecs::prelude::*;

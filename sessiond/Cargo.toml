@@ -13,6 +13,7 @@ readme.workspace = true
 workspace = true
 
 [dependencies]
+sessiond-shared = { path = "../shared", features = ["logging", "sd-notify"] }
 sessiond-state = { path = "../sessiond-state" }
 anyhow = "1.0.102"
 clap = { version = "4.6.1", features = ["derive"] }

@@ -61,9 +61,9 @@ in
       debug = true;
       hooks = {
         systemd.settings = {
-          on_start = "${pkgs.systemd}/lib/systemd/systemd --user";
+          on-start = "${pkgs.systemd}/lib/systemd/systemd --user";
           restart = {
-            on = "Always";
+            on = "always";
             delay = 5;
           };
         };

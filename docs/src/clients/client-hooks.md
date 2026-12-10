@@ -7,9 +7,9 @@ manager such as `dinit --user` or `runsvdir`.
 ## Configuration
 
 ```toml
-on_start = "/usr/bin/dinit"
+on-start = "/usr/bin/dinit"
 
 [restart]
-on = "Failure"
+on = "failure"
 delay = 5
 ```

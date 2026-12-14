@@ -43,18 +43,6 @@
           }).shell;
       });
 
-      apps.x86_64-linux.finix-vm =
-        let
-          system = "x86_64-linux";
-          pkgs = pkgsFor system;
-          argv = self.finixConfigurations.finix-vm.config.virtualisation.qemu.argv;
-          script = pkgs.writeShellScript "run-finix-vm" (nixpkgs.lib.escapeShellArgs argv);
-        in
-        {
-          type = "app";
-          program = "${script}";
-        };
-
       packages = forAllSystems (
         pkgs:
         (import ./default.nix {

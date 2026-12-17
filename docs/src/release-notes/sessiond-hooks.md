@@ -11,3 +11,11 @@ Initial public release of `sessiond-hooks`.
 
 ### Added
 - Add support for cgroup delegation
+
+## Unreleased
+
+### Added
+- `notify = "systemd"` option: the hook gets a `NOTIFY_SOCKET` and the session is committed only after it sends `READY=1`
+
+### Changed
+- configuration keys and values are now kebab-case

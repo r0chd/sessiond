@@ -8,3 +8,8 @@ Initial public release of `sessiond-uaccess`.
 
 ### Added
 - Add rule for devices tagged `uaccess`
+
+## Unreleased
+
+### Fixed
+- Reapply device grants when a device is re-announced and its ACL no longer matches

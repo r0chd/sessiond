@@ -57,5 +57,13 @@ Initial public release of `sessiond`.
 
 ## Unreleased
 
+**Added**
+- `tty` session field sent by the PAM module.
+
+**Changed**
+- **Breaking (protocol):** `session_management_v1.create_session` takes a new `tty` argument, and `session_core_session` has a new `tty` event inserted before `leader`.
+- Added the `unkown` value to the `session_class` enum.
+- `sessiond` no longer enables every available cgroup controller in its root and user cgroups
+
 **Fixed**
 - Detect when delegation isn't available for service manager and use root cgroup

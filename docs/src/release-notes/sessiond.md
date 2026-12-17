@@ -54,3 +54,8 @@ Initial public release of `sessiond`.
 **Removed**
 - power management in favor of power client
 - Configuration of session environment variables
+
+## Unreleased
+
+**Fixed**
+- Detect when delegation isn't available for service manager and use root cgroup

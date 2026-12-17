@@ -28,11 +28,18 @@ impl CgroupManager {
             .strip_prefix('/')
             .context("cgroup v2 path is not absolute")?;
 
-        let process_path = path::Path::new("/sys/fs/cgroup").join(relative_path);
-        let root_path = process_path
-            .parent()
-            .context("supervisor cgroup has no parent")?
-            .to_owned();
+        let cgroup_path = path::Path::new("/sys/fs/cgroup");
+
+        let root_path = if relative_path.is_empty() {
+            cgroup_path.to_owned()
+        } else {
+            let process_path = cgroup_path.join(relative_path);
+            process_path
+                .parent()
+                .context("supervisor cgroup has no parent")?
+                .to_owned()
+        };
+
         fs::create_dir_all(&root_path)
             .with_context(|| format!("failed to create cgroup root at {}", root_path.display()))?;
 
